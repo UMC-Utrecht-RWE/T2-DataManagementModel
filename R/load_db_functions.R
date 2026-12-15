@@ -47,7 +47,8 @@ check_params <- function(
   # 1. Does the folder with the CSV files exist?
   if (!dir.exists(folder_path_to_source_files)) {
     stop(paste(
-      "The folder path does not exist:", folder_path_to_source_files,
+      "The folder path does not exist:",
+      folder_path_to_source_files,
       ". Did you make sure to end the path with a '/'?"
     ))
   }
@@ -64,8 +65,10 @@ check_params <- function(
 
   # 3.1. No valid files at all
   if (!any(file_extensions %in% valid_extensions)) {
-    stop(paste("No files in the folder have valid extensions
-        (.csv/ .parquet)."))
+    stop(paste(
+      "No files in the folder have valid extensions
+        (.csv/ .parquet)."
+    ))
   }
 
   # 3.2. Some files are invalid
@@ -73,36 +76,45 @@ check_params <- function(
     invalid_files <- files_in_folder[!file_extensions %in% valid_extensions]
     message(paste(
       "WARNING: Some files in the folder do not have valid extensions
-            (.csv/ .parquet):", paste(invalid_files, collapse = ", "),
+            (.csv/ .parquet):",
+      paste(invalid_files, collapse = ", "),
       ". These files will be ignored. \n"
     ))
   }
 
   # 5. create_db_as is either 'views' or 'tables'
   if (!(create_db_as %in% c("views", "tables"))) {
-    message(paste("WARNING: create_db_as must be either 'views' or 'tables'.
-                  Setting to default 'views'. \n"))
+    message(paste(
+      "WARNING: create_db_as must be either 'views' or 'tables'.
+                  Setting to default 'views'. \n"
+    ))
   }
 
   # 6. schema file exists
   if (!file.exists(yaml_path_to_cdm_schema)) {
-    stop(paste("Please provide a valid path to the CDM file in YAML format.
-    This is required to create the target database schema."))
+    stop(paste(
+      "Please provide a valid path to the CDM file in YAML format.
+    This is required to create the target database schema."
+    ))
   }
 
   # 7. through_parquet is either 'yes' or 'no'
   if (!(through_parquet %in% c("yes", "no"))) {
-    message(paste("WARNING: through_parquet must be either 'yes' or 'no'.
-                  Setting to default 'yes'. \n"))
+    message(paste(
+      "WARNING: through_parquet must be either 'yes' or 'no'.
+                  Setting to default 'yes'. \n"
+    ))
   }
 
   # 8. Invalid parameter combination.
   if (through_parquet == "no" && create_db_as == "views") {
-    message(paste("WARNING:
+    message(paste(
+      "WARNING:
               Invalid parameter combination. through_parquet = 'no' means
               that input files will be converted to views after which views
               will directly be loaded into target tables.
-              So, the code will proceed as though create_db_as ='tables'. \n"))
+              So, the code will proceed as though create_db_as ='tables'. \n"
+    ))
   }
   message("All parameter checks passed!")
 }
@@ -140,14 +152,20 @@ create_schemas <- function(
   con
 ) {
   # Create the schemas
-  DBI::dbExecute(con, paste0(
-    "CREATE SCHEMA IF NOT EXISTS ",
-    schema_individual_views
-  ))
-  DBI::dbExecute(con, paste0(
-    "CREATE SCHEMA IF NOT EXISTS ",
-    data_model
-  ))
+  DBI::dbExecute(
+    con,
+    paste0(
+      "CREATE SCHEMA IF NOT EXISTS ",
+      schema_individual_views
+    )
+  )
+  DBI::dbExecute(
+    con,
+    paste0(
+      "CREATE SCHEMA IF NOT EXISTS ",
+      data_model
+    )
+  )
   message("Schemas created in DuckDB.")
 }
 
@@ -241,14 +259,22 @@ read_source_files_as_views <- function(
       if (format_source_files == "parquet") {
         query <- paste0(
           "CREATE OR REPLACE VIEW ",
-          schema_individual_views, ".", view_name,
-          " AS SELECT * FROM read_parquet('", file, "')"
+          schema_individual_views,
+          ".",
+          view_name,
+          " AS SELECT * FROM read_parquet('",
+          file,
+          "')"
         )
       } else if (format_source_files == "csv") {
         query <- paste0(
           "CREATE OR REPLACE VIEW ",
-          schema_individual_views, ".", view_name,
-          " AS SELECT * FROM read_csv_auto('", file, "', ALL_VARCHAR = TRUE,
+          schema_individual_views,
+          ".",
+          view_name,
+          " AS SELECT * FROM read_csv_auto('",
+          file,
+          "', ALL_VARCHAR = TRUE,
           nullstr = ['NA', ''])"
         )
       }
@@ -259,8 +285,10 @@ read_source_files_as_views <- function(
         },
         warning = function(e) {
           warning(paste0(
-            "Failed to create view for file: ", file,
-            "\nError: ", e$message
+            "Failed to create view for file: ",
+            file,
+            "\nError: ",
+            e$message
           ))
         }
       )
@@ -319,8 +347,13 @@ generate_ddl <- function(
 
   # Construct the CREATE TABLE statement
   ddl <- paste0(
-    "CREATE OR REPLACE TABLE ", data_model, ".",
-    table_name, " (\n  ", column_definitions, "\n);\n\n"
+    "CREATE OR REPLACE TABLE ",
+    data_model,
+    ".",
+    table_name,
+    " (\n  ",
+    column_definitions,
+    "\n);\n\n"
   )
   ddl
 }
@@ -384,7 +417,9 @@ create_empty_cdm_tables <- function(
 
     if (!table_name %in% names(cdm_schema)) {
       stop(paste0(
-        "Table '", table_name, "' not found in the CDM YAML schema."
+        "Table '",
+        table_name,
+        "' not found in the CDM YAML schema."
       ))
     }
 
@@ -392,9 +427,13 @@ create_empty_cdm_tables <- function(
     # YAML gives a list of column mappings; absent keys become NA
     records <- cdm_schema[[table_name]]
     get_field <- function(field) {
-      vapply(records, function(r) {
-        if (is.null(r[[field]])) NA_character_ else as.character(r[[field]])
-      }, character(1))
+      vapply(
+        records,
+        function(r) {
+          if (is.null(r[[field]])) NA_character_ else as.character(r[[field]])
+        },
+        character(1)
+      )
     }
     sheet_data <- data.frame(
       Variable = get_field("Variable"),
@@ -472,11 +511,18 @@ get_table_info <- function(
   schema,
   table
 ) {
-  DBI::dbGetQuery(con, paste0(
-    "SELECT column_name, data_type ",
-    "FROM information_schema.columns ",
-    "WHERE table_schema = '", schema, "' AND table_name = '", table, "'"
-  ))
+  DBI::dbGetQuery(
+    con,
+    paste0(
+      "SELECT column_name, data_type ",
+      "FROM information_schema.columns ",
+      "WHERE table_schema = '",
+      schema,
+      "' AND table_name = '",
+      table,
+      "'"
+    )
+  )
 }
 
 #' Populate CDM Tables from Source Views
@@ -598,23 +644,47 @@ populate_cdm_tables_from_views <- function(
       if (through_parquet == "no") {
         # Build SQL query to insert into target table
         query_insert_into_target <- paste0(
-          "INSERT INTO ", data_model, ".", target, " (",
-          paste0('"', common_columns, '"', collapse = ", "), ") ",
-          "SELECT ", paste(
+          "INSERT INTO ",
+          data_model,
+          ".",
+          target,
+          " (",
+          paste0('"', common_columns, '"', collapse = ", "),
+          ") ",
+          "SELECT ",
+          paste(
             sapply(common_columns, function(col) {
               target_type <-
                 cols_target$data_type[cols_target$column_name == col]
-              if (target_type == "DATE") {
-                paste0('TRY_CAST(TRY_STRPTIME("', col, '", \'%Y%m%d\')
-                AS DATE) AS "', col, '"')
+              source_type <- cols_source$data_type[
+                cols_source$column_name == col
+              ]
+              if (target_type == "DATE" && source_type == "VARCHAR") {
+                paste0(
+                  'TRY_CAST(TRY_STRPTIME("',
+                  col,
+                  '", \'%Y%m%d\') AS DATE) AS "',
+                  col,
+                  '"'
+                )
               } else {
-                paste0('TRY_CAST("', col, '" AS ', target_type, ')
-                AS "', col, '"')
+                paste0(
+                  'TRY_CAST("',
+                  col,
+                  '" AS ',
+                  target_type,
+                  ') AS "',
+                  col,
+                  '"'
+                )
               }
             }),
             collapse = ", "
           ),
-          " FROM ", schema_individual_views, ".", source_view
+          " FROM ",
+          schema_individual_views,
+          ".",
+          source_view
         )
         DBI::dbExecute(db_connection, query_insert_into_target)
       }
@@ -622,22 +692,45 @@ populate_cdm_tables_from_views <- function(
       if (through_parquet == "yes") {
         # Build SQL query to export to Parquet
         query_copy_into_parquet <- paste0(
-          "COPY (SELECT ", paste(
+          "COPY (SELECT ",
+          paste(
             sapply(common_columns, function(col) {
               target_type <-
                 cols_target$data_type[cols_target$column_name == col]
-              if (target_type == "DATE") {
-                paste0("TRY_CAST(TRY_STRPTIME(", col, ", '%Y%m%d')
-                AS DATE) AS ", col)
+              source_type <- cols_source$data_type[
+                cols_source$column_name == col
+              ]
+              if (target_type == "DATE" && source_type == "VARCHAR") {
+                paste0(
+                  "TRY_CAST(TRY_STRPTIME(",
+                  col,
+                  ", '%Y%m%d')
+                AS DATE) AS ",
+                  col
+                )
               } else {
-                paste0("TRY_CAST(", col, " AS ", target_type, ")
-                AS ", col)
+                paste0(
+                  "TRY_CAST(",
+                  col,
+                  " AS ",
+                  target_type,
+                  ")
+                AS ",
+                  col
+                )
               }
             }),
             collapse = ", "
           ),
-          " FROM ", schema_individual_views, ".", source_view,
-          ") TO '", parquet_path, "/", view, ".parquet' (FORMAT 'parquet');"
+          " FROM ",
+          schema_individual_views,
+          ".",
+          source_view,
+          ") TO '",
+          parquet_path,
+          "/",
+          view,
+          ".parquet' (FORMAT 'parquet');"
         )
         DBI::dbExecute(db_connection, query_copy_into_parquet)
         message("Done copying view ", source_view, " into parquet file.")
@@ -647,13 +740,24 @@ populate_cdm_tables_from_views <- function(
       counter <- counter + 1
       total_files <- length(files_in_input)
       percentage_files <- paste0(round(counter / total_files * 100, 2), "%")
-      time_message <- invisible(utils::capture.output(tictoc::toc()$callback_msg))
+      time_message <- invisible(utils::capture.output(
+        tictoc::toc()$callback_msg
+      ))
 
       message(paste0(
-        "Done transforming view ", source_view, " into ", target,
+        "Done transforming view ",
+        source_view,
+        " into ",
+        target,
         ". Source view is file number ",
-        counter, " / ", total_files, " (", percentage_files,
-        "), ", time_message[1], "."
+        counter,
+        " / ",
+        total_files,
+        " (",
+        percentage_files,
+        "), ",
+        time_message[1],
+        "."
       ))
 
       # Checkpoint every batch
@@ -733,8 +837,11 @@ combine_parquet_views <- function(
       db_connection,
       paste0(
         "SELECT column_name, data_type FROM information_schema.columns ",
-        "WHERE table_schema = '", data_model,
-        "' AND table_name = '", target, "'"
+        "WHERE table_schema = '",
+        data_model,
+        "' AND table_name = '",
+        target,
+        "'"
       )
     )
     ref_cols <- ref_info$column_name
@@ -761,15 +868,19 @@ combine_parquet_views <- function(
       parquet_cols <- parquet_info$column_name
 
       # The SQL expression for each column
-      select_exprs <- vapply(seq_along(ref_cols), function(j) {
-        col <- ref_cols[j]
-        type <- ref_types[j]
-        if (col %in% parquet_cols) {
-          sprintf('"%s"', col)
-        } else {
-          sprintf('CAST(NULL AS %s) AS "%s"', type, col)
-        }
-      }, character(1))
+      select_exprs <- vapply(
+        seq_along(ref_cols),
+        function(j) {
+          col <- ref_cols[j]
+          type <- ref_types[j]
+          if (col %in% parquet_cols) {
+            sprintf('"%s"', col)
+          } else {
+            sprintf('CAST(NULL AS %s) AS "%s"', type, col)
+          }
+        },
+        character(1)
+      )
 
       select_sql <- paste(select_exprs, collapse = ",\n  ")
 
@@ -790,9 +901,13 @@ combine_parquet_views <- function(
 
     # Now combine all individual views for this target
     union_selects <- paste(
-      vapply(individual_view_names, function(vn) {
-        sprintf("SELECT * FROM %s.%s", data_model, vn)
-      }, character(1)),
+      vapply(
+        individual_view_names,
+        function(vn) {
+          sprintf("SELECT * FROM %s.%s", data_model, vn)
+        },
+        character(1)
+      ),
       collapse = "\nUNION ALL\n"
     )
 
@@ -800,9 +915,14 @@ combine_parquet_views <- function(
       # The target may already exist as an empty TABLE (from
       # create_empty_cdm_tables); drop it first since "CREATE OR REPLACE"
       # cannot change an existing object's type.
-      DBI::dbExecute(db_connection, sprintf(
-        "DROP TABLE IF EXISTS %s.%s;", data_model, target
-      ))
+      DBI::dbExecute(
+        db_connection,
+        sprintf(
+          "DROP TABLE IF EXISTS %s.%s;",
+          data_model,
+          target
+        )
+      )
       combined_query <- sprintf(
         "CREATE OR REPLACE VIEW %s.%s AS\n%s;",
         data_model,
@@ -877,8 +997,11 @@ add_missing_tables_as_empty <- function(
     return() # nolint
   } else {
     message(paste0(
-      "Adding missing tables as empty ", tolower(view_or_table), "s: ",
-      paste(missing_tables, collapse = ", "), "\n"
+      "Adding missing tables as empty ",
+      tolower(view_or_table),
+      "s: ",
+      paste(missing_tables, collapse = ", "),
+      "\n"
     ))
 
     for (table in missing_tables) {
@@ -929,7 +1052,8 @@ extract_database_to_parquet <- function(
   }
   if (is.null(origin_database_schema)) {
     origin_database_schema <- DBI::dbGetQuery(
-      origin_database_con, "SELECT current_schema() AS s"
+      origin_database_con,
+      "SELECT current_schema() AS s"
     )$s
   }
   origin_tables <- DBI::dbGetQuery(
@@ -942,7 +1066,12 @@ extract_database_to_parquet <- function(
   for (table in tables_in_cdm) {
     origin_name <- origin_tables[tolower(origin_tables) == tolower(table)]
     if (length(origin_name) == 0) {
-      message("Skipping ", table, ": not found in origin database schema ", origin_database_schema)
+      message(
+        "Skipping ",
+        table,
+        ": not found in origin database schema ",
+        origin_database_schema
+      )
       next
     }
     origin_name <- origin_name[1]
@@ -952,20 +1081,32 @@ extract_database_to_parquet <- function(
       origin_database_con,
       paste0(
         "SELECT * FROM ",
-        DBI::dbQuoteIdentifier(origin_database_con, DBI::Id(schema = origin_database_schema, table = origin_name))
+        DBI::dbQuoteIdentifier(
+          origin_database_con,
+          DBI::Id(schema = origin_database_schema, table = origin_name)
+        )
       )
     )
     part <- 0
     repeat {
       chunk <- DBI::dbFetch(res, n = chunk_size)
-      if (part > 0 && nrow(chunk) == 0) break
+      if (part > 0 && nrow(chunk) == 0) {
+        break
+      }
       part <- part + 1
       file <- file.path(output_folder, paste0(table, "_part", part, ".parquet"))
       reg_name <- paste0("pg_chunk_", part)
       duckdb::duckdb_register(duckdb_con, reg_name, chunk)
-      DBI::dbExecute(duckdb_con, paste0(
-        "COPY ", reg_name, " TO '", file, "' (FORMAT PARQUET)"
-      ))
+      DBI::dbExecute(
+        duckdb_con,
+        paste0(
+          "COPY ",
+          reg_name,
+          " TO '",
+          file,
+          "' (FORMAT PARQUET)"
+        )
+      )
       duckdb::duckdb_unregister(duckdb_con, reg_name)
       written <- c(written, file)
       if (DBI::dbHasCompleted(res)) break
