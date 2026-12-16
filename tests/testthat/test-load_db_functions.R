@@ -62,17 +62,22 @@ testthat::test_that("create_schemas creates schemas and get_table_info works cor
     "Schemas created in DuckDB"
   )
 
-  schemas <- DBI::dbGetQuery(con, "SELECT schema_name FROM information_schema.schemata")
-  testthat::expect_true(all(c("individual_views", "test_model") %in% schemas$schema_name))
-
-  DBI::dbExecute(con, paste0(
-    "CREATE OR REPLACE TABLE test_model.TEST_TABLE (id INTEGER, name VARCHAR);"
+  schemas <- DBI::dbGetQuery(
+    con,
+    "SELECT schema_name FROM information_schema.schemata"
+  )
+  testthat::expect_true(all(
+    c("individual_views", "test_model") %in% schemas$schema_name
   ))
 
-  info <- get_table_info(con,
-    schema = "test_model",
-    table = "TEST_TABLE"
+  DBI::dbExecute(
+    con,
+    paste0(
+      "CREATE OR REPLACE TABLE test_model.TEST_TABLE (id INTEGER, name VARCHAR);"
+    )
   )
+
+  info <- get_table_info(con, schema = "test_model", table = "TEST_TABLE")
 
   testthat::expect_equal(nrow(info), 2)
   testthat::expect_true(all(c("id", "name") %in% info$column_name))
@@ -103,16 +108,19 @@ testthat::test_that("read_source_files_as_views creates views for tables with ma
     con = con
   )
 
-  testthat::expect_equal(length(
-    read_source_files_as_views(
-      db_connection = con,
-      data_model = "conception",
-      tables_in_cdm = c("NONEXISTENT"),
-      format_source_files = "csv",
-      folder_path_to_source_files = "dbtest/",
-      schema_individual_views = "individual_views"
-    )
-  ), 0)
+  testthat::expect_equal(
+    length(
+      read_source_files_as_views(
+        db_connection = con,
+        data_model = "conception",
+        tables_in_cdm = c("NONEXISTENT"),
+        format_source_files = "csv",
+        folder_path_to_source_files = "dbtest/",
+        schema_individual_views = "individual_views"
+      )
+    ),
+    0
+  )
 
   testthat::expect_true(any(grepl(
     "PERSONS",
@@ -145,14 +153,17 @@ testthat::test_that("read_source_files_as_views creates views for tables with ma
 testthat::test_that("generate_ddl creates SQL with correct column formats", {
   df <- data.frame(
     Variable = c("id", "name", "birth_date", "count", "unknown_col"),
-    Format = c("Integer", "Character", "Character yyyymmdd", "Numeric", "UnmappedFormat"),
+    Format = c(
+      "Integer",
+      "Character",
+      "Character yyyymmdd",
+      "Numeric",
+      "UnmappedFormat"
+    ),
     stringsAsFactors = FALSE
   )
 
-  ddl <- generate_ddl(df,
-    data_model = "conception",
-    table_name = "PERSONS"
-  )
+  ddl <- generate_ddl(df, data_model = "conception", table_name = "PERSONS")
 
   testthat::expect_true(grepl("CREATE OR REPLACE TABLE", ddl))
   testthat::expect_true(grepl("conception.PERSONS", ddl))
@@ -179,9 +190,14 @@ testthat::test_that("create_empty_cdm_tables creates empty tables from YAML sche
   )
 
   # Check if the table was created
-  tables <- DBI::dbGetQuery(con, paste0(
-    "SELECT table_name FROM information_schema.tables WHERE table_schema = '", "conception", "'"
-  ))$table_name
+  tables <- DBI::dbGetQuery(
+    con,
+    paste0(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = '",
+      "conception",
+      "'"
+    )
+  )$table_name
 
   testthat::expect_true(all(tables %in% toupper(tables)))
   dbDisconnect(con, shutdown = TRUE)
@@ -231,16 +247,26 @@ testthat::test_that("combine_parquet_views combines views from multiple parquet 
 
   # Check if combined view exists
   views <- DBI::dbGetQuery(
-    con, paste0("SELECT table_name FROM information_schema.views
-                     WHERE table_schema = '", "conception", "'")
+    con,
+    paste0(
+      "SELECT table_name FROM information_schema.views
+                     WHERE table_schema = '",
+      "conception",
+      "'"
+    )
   )$table_name
 
   testthat::expect_true("VACCINES" %in% views)
 
   # Check if combined view returns expected rows
-  result <- DBI::dbGetQuery(con, paste0(
-    "SELECT * FROM ", "conception", ".VACCINES"
-  ))
+  result <- DBI::dbGetQuery(
+    con,
+    paste0(
+      "SELECT * FROM ",
+      "conception",
+      ".VACCINES"
+    )
+  )
   testthat::expect_equal(nrow(result), 30)
 
   dbDisconnect(con, shutdown = TRUE)
@@ -288,21 +314,36 @@ testthat::test_that("populate_cdm_tables_from_views works and skips columns not 
   )
 
   # 2. inserts data in other correct columns
-  result <- DBI::dbGetQuery(con, paste0(
-    "SELECT * FROM ", "conception", ".PERSONS"
-  ))
+  result <- DBI::dbGetQuery(
+    con,
+    paste0(
+      "SELECT * FROM ",
+      "conception",
+      ".PERSONS"
+    )
+  )
   testthat::expect_equal(nrow(result), 20)
   testthat::expect_equal(result$person_id[1], "#ID-000001089#")
 
   # 3. If there are no common columns at all, skips view entirely
   # Create source view with unrelated columns
-  DBI::dbExecute(con, paste0(
-    "CREATE OR REPLACE VIEW ", "individual_views", ".view_RANDOM AS SELECT 1 AS unrelated;"
-  ))
+  DBI::dbExecute(
+    con,
+    paste0(
+      "CREATE OR REPLACE VIEW ",
+      "individual_views",
+      ".view_RANDOM AS SELECT 1 AS unrelated;"
+    )
+  )
   # Create target table with different columns
-  DBI::dbExecute(con, paste0(
-    "CREATE OR REPLACE TABLE ", "conception", ".RANDOM (id INTEGER);"
-  ))
+  DBI::dbExecute(
+    con,
+    paste0(
+      "CREATE OR REPLACE TABLE ",
+      "conception",
+      ".RANDOM (id INTEGER);"
+    )
+  )
   testthat::expect_message(
     populate_cdm_tables_from_views(
       db_connection = con,
@@ -363,7 +404,11 @@ testthat::test_that("extract_database_to_parquet writes chunked parquet files an
 
   res <- DBI::dbGetQuery(
     dst,
-    paste0("SELECT * FROM read_parquet('", file.path(out, "EVENTS_part*.parquet"), "') ORDER BY id")
+    paste0(
+      "SELECT * FROM read_parquet('",
+      file.path(out, "EVENTS_part*.parquet"),
+      "') ORDER BY id"
+    )
   )
   testthat::expect_equal(res$id, 1:5)
   testthat::expect_equal(res$val, letters[1:5])
@@ -382,13 +427,17 @@ testthat::test_that("populate_cdm_tables_from_views keeps native DATE columns fr
 
   # Source parquet with one native DATE column and one VARCHAR yyyymmdd column
   src <- withr::local_tempdir()
-  DBI::dbExecute(con, paste0(
-    "COPY (SELECT * FROM (VALUES ",
-    "('P1', DATE '2020-01-15', '20210203'), ",
-    "('P2', DATE '1999-12-31', '19800101')",
-    ") t(person_id, native_date, string_date)) TO '",
-    file.path(src, "DATES_TEST.parquet"), "' (FORMAT 'parquet')"
-  ))
+  DBI::dbExecute(
+    con,
+    paste0(
+      "COPY (SELECT * FROM (VALUES ",
+      "('P1', DATE '2020-01-15', '20210203'), ",
+      "('P2', DATE '1999-12-31', '19800101')",
+      ") t(person_id, native_date, string_date)) TO '",
+      file.path(src, "DATES_TEST.parquet"),
+      "' (FORMAT 'parquet')"
+    )
+  )
 
   fininput <- read_source_files_as_views(
     db_connection = con,
@@ -440,11 +489,14 @@ testthat::test_that("populate_cdm_tables_from_views keeps native DATE columns fr
     through_parquet = "yes",
     parquet_path = ppath
   )
-  result_pq <- DBI::dbGetQuery(con, paste0(
-    "SELECT * FROM read_parquet('",
-    file.path(ppath, "DATES_TEST.parquet"),
-    "') ORDER BY person_id"
-  ))
+  result_pq <- DBI::dbGetQuery(
+    con,
+    paste0(
+      "SELECT * FROM read_parquet('",
+      file.path(ppath, "DATES_TEST.parquet"),
+      "') ORDER BY person_id"
+    )
+  )
   testthat::expect_equal(result_pq$native_date, expected_native)
   testthat::expect_equal(result_pq$string_date, expected_string)
 })
