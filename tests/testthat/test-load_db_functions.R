@@ -368,3 +368,83 @@ testthat::test_that("extract_database_to_parquet writes chunked parquet files an
   testthat::expect_equal(res$id, 1:5)
   testthat::expect_equal(res$val, letters[1:5])
 })
+
+testthat::test_that("populate_cdm_tables_from_views keeps native DATE columns from parquet sources", {
+  # Parquet files can store dates as real DATE columns. Those must be cast
+  # directly, not parsed with STRPTIME '%Y%m%d' (only valid for VARCHAR).
+  con <- DBI::dbConnect(duckdb::duckdb())
+  withr::defer(DBI::dbDisconnect(con, shutdown = TRUE))
+  create_schemas(
+    schema_individual_views = "individual_views",
+    data_model = "conception",
+    con = con
+  )
+
+  # Source parquet with one native DATE column and one VARCHAR yyyymmdd column
+  src <- withr::local_tempdir()
+  DBI::dbExecute(con, paste0(
+    "COPY (SELECT * FROM (VALUES ",
+    "('P1', DATE '2020-01-15', '20210203'), ",
+    "('P2', DATE '1999-12-31', '19800101')",
+    ") t(person_id, native_date, string_date)) TO '",
+    file.path(src, "DATES_TEST.parquet"), "' (FORMAT 'parquet')"
+  ))
+
+  fininput <- read_source_files_as_views(
+    db_connection = con,
+    data_model = "conception",
+    tables_in_cdm = "DATES_TEST",
+    format_source_files = "parquet",
+    folder_path_to_source_files = src,
+    schema_individual_views = "individual_views"
+  )
+  source_types <- get_table_info(con, "individual_views", "view_DATES_TEST")
+  testthat::expect_equal(
+    source_types$data_type[source_types$column_name == "native_date"],
+    "DATE"
+  )
+
+  DBI::dbExecute(
+    con,
+    paste0(
+      "CREATE TABLE conception.DATES_TEST ",
+      "(person_id VARCHAR, native_date DATE, string_date DATE)"
+    )
+  )
+  expected_native <- as.Date(c("2020-01-15", "1999-12-31"))
+  expected_string <- as.Date(c("2021-02-03", "1980-01-01"))
+
+  # through_parquet = "no": insert directly into the target table
+  populate_cdm_tables_from_views(
+    db_connection = con,
+    data_model = "conception",
+    schema_individual_views = "individual_views",
+    files_in_input = fininput,
+    through_parquet = "no",
+    parquet_path = src
+  )
+  result <- DBI::dbGetQuery(
+    con,
+    "SELECT * FROM conception.DATES_TEST ORDER BY person_id"
+  )
+  testthat::expect_equal(result$native_date, expected_native)
+  testthat::expect_equal(result$string_date, expected_string)
+
+  # through_parquet = "yes": export to an intermediate parquet file
+  ppath <- withr::local_tempdir()
+  populate_cdm_tables_from_views(
+    db_connection = con,
+    data_model = "conception",
+    schema_individual_views = "individual_views",
+    files_in_input = fininput,
+    through_parquet = "yes",
+    parquet_path = ppath
+  )
+  result_pq <- DBI::dbGetQuery(con, paste0(
+    "SELECT * FROM read_parquet('",
+    file.path(ppath, "DATES_TEST.parquet"),
+    "') ORDER BY person_id"
+  ))
+  testthat::expect_equal(result_pq$native_date, expected_native)
+  testthat::expect_equal(result_pq$string_date, expected_string)
+})
